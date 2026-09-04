@@ -1,5 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Network, X, Plus, ExternalLink, ChevronDown, Loader2, Search, AlertTriangle } from 'lucide-react';
 import type { BlueprintRef } from '@/lib/taskTypes';
 import { auth } from '@/lib/firebase';
@@ -84,7 +85,10 @@ function NodePicker({ chosen, onPick, onClose }: {
   const [nodes, setNodes] = useState<NodeSummary[] | null>(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
+  const [mounted, setMounted] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     let alive = true;
@@ -113,14 +117,19 @@ function NodePicker({ chosen, onPick, onClose }: {
     });
   }, [nodes, q]);
 
-  return (
+  if (!mounted) return null;
+
+  // 必須 portal 到 body：任務卡有 hover:-translate-y-[1px]，而任何非 none 的
+  // transform 都會成為 position:fixed 子元素的定位基準——挑選器會被縮進卡片框內，
+  // 只剩卡片那麼寬、露出兩三筆就被切掉（AttachmentViewer 踩過同一個坑）。
+  return createPortal(
     <div
-      className="fixed inset-0 z-[60] bg-black/40 flex items-start justify-center p-4 pt-[10vh]"
+      className="fixed inset-0 z-[100] bg-black/40 flex items-start justify-center p-4 pt-[8vh]"
       onClick={onClose}
       onDragStart={e => e.stopPropagation()}
     >
       <div
-        className="bg-white border border-[#E9E5DA] rounded-xl shadow-xl w-full max-w-xl max-h-[70vh] flex flex-col overflow-hidden"
+        className="bg-white border border-[#E9E5DA] rounded-xl shadow-2xl w-full max-w-2xl h-[min(560px,80vh)] flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 px-4 py-3 border-b border-[#E9E5DA] bg-[#F6F3EB]">
@@ -164,12 +173,16 @@ function NodePicker({ chosen, onPick, onClose }: {
           )}
           {filtered.map(n => {
             const already = chosen.includes(n.id);
+            // 沒在搜尋時按層級縮排，讓這份扁平清單讀起來仍像藍圖的目錄。
+            // 搜尋時不縮排：結果本來就跨層，縮排只會讓長短不一的路徑更難掃。
+            const indent = q.trim() ? 0 : Math.max(0, n.path.length - 1) * 14;
             return (
               <button
                 key={n.id}
                 disabled={already}
                 onClick={() => { onPick(n); onClose(); }}
-                className={`w-full text-left px-4 py-2.5 border-b border-[#F1EEE6] transition-colors ${
+                style={{ paddingLeft: 16 + indent }}
+                className={`w-full text-left pr-4 py-2.5 border-b border-[#F1EEE6] transition-colors ${
                   already ? 'opacity-40 cursor-default' : 'hover:bg-[#F6F3EB]'
                 }`}
               >
@@ -191,7 +204,8 @@ function NodePicker({ chosen, onPick, onClose }: {
           })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
