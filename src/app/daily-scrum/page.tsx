@@ -24,7 +24,7 @@ import CountdownTimer from '@/components/CountdownTimer';
 import {
   Clock, Target, AlertTriangle, ClipboardList, CalendarDays,
   User, Users, BarChart2, RefreshCw, ChevronDown,
-  CheckCircle2, Flag, Camera, ArrowRight, BookOpen, FileText, Trash2,
+  CheckCircle2, Flag, Camera, ArrowRight, BookOpen, FileText, Trash2, CalendarMinus,
 } from 'lucide-react';
 
 interface BacklogTask {
@@ -286,6 +286,48 @@ export default function DailyScrum() {
       leaveStatus: blank(leaveStatus, [] as string[]) as Record<number, string[]>,
       completedDays: merged,
     });
+    setTimeout(() => forceSave(), 100);
+  };
+
+  // 刪除某一個「加開」的天數：這天的紀錄一併清掉，後面的天往前遞補，追蹤格子少一天。
+  // 只開放加開的那幾天（index >= sprintDays）；原訂 Sprint 天數由 Planning 決定，不在這裡動。
+  const deleteExtraDay = (e: React.MouseEvent, index: number) => {
+    e.stopPropagation();
+    if (extraDays === 0 || index < sprintDays || index >= totalDays) return;
+    if (!window.confirm(`確定刪除 Day ${index + 1} 嗎？\n這天的紀錄會被清除，之後的天數往前遞補（追蹤天數變成 ${totalDays - 1} 天）。此動作無法復原。`)) return;
+
+    // 遞補時每一格都要明確寫出來，含最後一格寫入空值。
+    // Firestore setDoc(merge:true) 對巢狀 map 是逐鍵合併，沒帶到的鍵不會被刪除，
+    // 舊值會原封不動留在雲端，onSnapshot 回來後又冒回畫面（同 clearDay 的註解）。
+    const shiftMap = <V,>(m: Record<number, unknown>, empty: V): Record<number, V> => {
+      const src = (m || {}) as Record<number, V>;
+      const keys = Object.keys(src).map(Number).filter(n => Number.isFinite(n));
+      // 收回過的天數可能在資料裡留下超出目前格數的殘留鍵，一併往前遞補才不會錯位。
+      const maxKey = Math.max(totalDays - 1, ...(keys.length > 0 ? keys : [totalDays - 1]));
+      const next: Record<number, V> = { ...src };
+      for (let i = index; i <= maxKey; i++) {
+        const v = src[i + 1];
+        next[i] = v === undefined ? empty : v;
+      }
+      return next;
+    };
+
+    const stored = data.completedDays || [];
+    const merged = stored.length >= totalDays
+      ? [...stored]
+      : [...stored, ...Array(totalDays - stored.length).fill(false)];
+    merged.splice(index, 1);
+
+    updateData({
+      dailyNotes: shiftMap(dailyNotes, '') as Record<number, string>,
+      dailyNotesQ1: shiftMap(dailyNotesQ1, '') as Record<number, string>,
+      dailyNotesQ2: shiftMap(dailyNotesQ2, '') as Record<number, string>,
+      dailyNotesQ3: shiftMap(dailyNotesQ3, '') as Record<number, string>,
+      leaveStatus: shiftMap(leaveStatus, [] as string[]) as Record<number, string[]>,
+      completedDays: merged,
+      extraDays: extraDays - 1,
+    });
+    setActiveDay(null);
     setTimeout(() => forceSave(), 100);
   };
 
@@ -601,7 +643,7 @@ export default function DailyScrum() {
                   onClick={() => updateData({ extraDays: Math.max(0, extraDays - 1) })}
                   disabled={extraDays === 0}
                   className="w-6 h-6 rounded-md border border-[#E9E5DA] bg-white text-[#5A574E] text-xs leading-none hover:border-[#C96442] hover:text-[#C96442] transition-colors disabled:opacity-30 disabled:hover:border-[#E9E5DA] disabled:hover:text-[#5A574E]"
-                  title={extraDays === 0 ? '沒有加開的天數可以收回' : `收回一天（目前加開 ${extraDays} 天，資料不會刪除）`}
+                  title={extraDays === 0 ? '沒有加開的天數可以收回' : `收回最後一天（目前加開 ${extraDays} 天，資料保留不刪；要連紀錄一起刪除請用格子上的刪除鈕）`}
                 >
                   −
                 </button>
@@ -644,6 +686,7 @@ export default function DailyScrum() {
             <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
               {Array.from({ length: totalDays }).map((_, i) => {
                 const isChecked = completedDays[i];
+                const isExtra = i >= sprintDays;
                 const dow = getDayOfWeek(i);
                 const isWeekend = dow === '週六' || dow === '週日';
                 const holiday = getHoliday(i);
@@ -667,7 +710,7 @@ export default function DailyScrum() {
                       {/* 狀態小圓點 (左上) */}
                       {!isChecked && (holiday || isWeekend) && (
                         <span
-                          className="absolute top-2 left-2 w-2 h-2 rounded-full"
+                          className={`absolute top-2 w-2 h-2 rounded-full ${isExtra ? 'left-9' : 'left-2'}`}
                           style={{ backgroundColor: holiday ? '#B8893A' : '#B5B2A6' }}
                         />
                       )}
@@ -698,6 +741,22 @@ export default function DailyScrum() {
                       >
                         <Trash2 size={12} strokeWidth={1.75} />
                       </button>
+
+                      {/* 加開的天數：標記 + 刪除這天（把整格拿掉，後面往前遞補） */}
+                      {isExtra && (
+                        <>
+                          <span className="absolute top-2 left-2 z-10 text-[9px] font-semibold px-1 py-0.5 rounded bg-[#F5E4DA] text-[#C96442] leading-none">
+                            加開
+                          </span>
+                          <button
+                            onClick={(e) => deleteExtraDay(e, i)}
+                            className="absolute bottom-2 left-2 z-20 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md bg-white/90 border border-[#E9E5DA] text-[#8B887E] hover:text-[#B8543C] hover:bg-[#F0DDD3] shadow-sm"
+                            title={`刪除 Day ${i + 1}（加開的天數，後面的天會往前遞補）`}
+                          >
+                            <CalendarMinus size={12} strokeWidth={1.75} />
+                          </button>
+                        </>
+                      )}
 
                       <div className={`font-bold text-base z-10 mt-2 ${
                         isChecked ? 'text-[#4F7E5C]' : holiday ? 'text-[#B8893A]' : isWeekend ? 'text-[#8B887E]' : 'text-[#1F1D17]'
