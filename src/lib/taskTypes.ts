@@ -32,6 +32,20 @@ export interface ProgressNote {
   mentions?: string[];
 }
 
+// 系統藍圖（blueprint）節點的參照。
+// 執行細節寫在藍圖裡，Sprint 任務只掛一個指標過去，避免同一份細節在兩邊各寫一次、
+// 然後各自過時。刻意存 nodeId 而不是網址：藍圖節點改名、搬層都不會讓連結失效。
+// title/path 是**當下的快照**，僅供離線顯示（藍圖掛掉或還沒載入時卡片仍看得懂），
+// 真正的內容一律以 /api/blueprint/nodes 即時取回的為準。
+export interface BlueprintRef {
+  nodeId: string;
+  title: string;          // 加入當下的節點標題（快照）
+  path: string[];         // 加入當下的完整路徑（快照），例如 ['RWS', '派工模組', '排路線']
+  kind?: string;          // system | module | feature | detail
+  addedBy?: string;       // email
+  addedAt?: number;       // Date.now()
+}
+
 export interface Subtask {
   id: string;
   title: string;          // 這位負責人負責的內容
@@ -41,6 +55,7 @@ export interface Subtask {
   time?: string;
   attachments?: Attachment[];
   notes?: ProgressNote[];
+  blueprintRefs?: BlueprintRef[];
   updatedAt?: number;
 }
 
@@ -59,6 +74,7 @@ export interface Task {
   subtasks?: Subtask[];
   attachments?: Attachment[];
   notes?: ProgressNote[];
+  blueprintRefs?: BlueprintRef[];
 }
 
 // Planning 成員在 backlog 端的精簡形狀（存於 backlog.devMembers）

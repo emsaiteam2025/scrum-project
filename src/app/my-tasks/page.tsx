@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { BookOpen, Loader2, RefreshCw, AtSign } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import AttachmentBox from '@/components/AttachmentBox';
+import BlueprintBox from '@/components/BlueprintBox';
 import ProgressLog from '@/components/ProgressLog';
 import { fetchAccessibleSprints } from '@/lib/sprints';
 import {
@@ -11,7 +12,7 @@ import {
   appendNoteInSprint, deleteNoteInSprint, makeNote, collectMentions,
   type SprintDoc, type MyTaskItem,
 } from '@/lib/myTasks';
-import type { Attachment, Subtask, Task } from '@/lib/taskTypes';
+import type { Attachment, BlueprintRef, Subtask, Task } from '@/lib/taskTypes';
 
 const STATUS_LABEL: Record<'todo' | 'doing' | 'done', string> = {
   todo: '待辦', doing: '進行中', done: '完成',
@@ -59,7 +60,7 @@ export default function MyTasks() {
 
   const keyOf = (it: MyTaskItem) => `${it.sprintId}:${it.task.id}:${it.subtask?.id || 'task'}`;
 
-  const applyLocal = (it: MyTaskItem, patch: { status?: MyTaskItem['status']; title?: string; attachments?: Attachment[] }) => {
+  const applyLocal = (it: MyTaskItem, patch: { status?: MyTaskItem['status']; title?: string; attachments?: Attachment[]; blueprintRefs?: BlueprintRef[] }) => {
     setSprints(prev => prev.map(s => {
       if (s.id !== it.sprintId) return s;
       const tasks = (s.backlog?.tasks || []).map(t => {
@@ -276,6 +277,17 @@ export default function MyTasks() {
                           onChange={next => {
                             applyLocal(it, { attachments: next });
                             persist(it, { attachments: next });
+                          }}
+                        />
+                        {/* 執行細節寫在系統藍圖裡。這一頁是開發人員每天開的頁面，
+                            在這裡就能展開看到細節，才真的省下「先找是哪支 PBI、
+                            再去藍圖翻」的來回。 */}
+                        <BlueprintBox
+                          refs={(it.subtask ? it.subtask.blueprintRefs : it.task.blueprintRefs) || []}
+                          addedBy={user.email || ''}
+                          onChange={(next: BlueprintRef[]) => {
+                            applyLocal(it, { blueprintRefs: next });
+                            persist(it, { blueprintRefs: next });
                           }}
                         />
                         <ProgressLog

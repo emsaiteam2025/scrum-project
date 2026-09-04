@@ -1,6 +1,6 @@
 {
   "name": "scrum-project",
-  "version": "1.0.260",
+  "version": "1.0.261",
   "private": true,
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3033",
@@ -9,12 +9,14 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@types/markdown-it": "^14.2.0",
     "@vercel/blob": "^2.8.0",
     "firebase": "^12.12.0",
     "firebase-admin": "^14.0.0",
     "html2canvas": "^1.4.1",
     "jose": "^6.2.9",
     "lucide-react": "^1.23.0",
+    "markdown-it": "^15.0.1",
     "next": "14.2.35",
     "react": "^18",
     "react-dom": "^18"

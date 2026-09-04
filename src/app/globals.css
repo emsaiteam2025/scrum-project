@@ -25,3 +25,38 @@ body {
     text-wrap: balance;
   }
 }
+
+/* 系統藍圖內容預覽（BlueprintBox）。
+   藍圖那邊寫的是 Markdown，渲染出來的是裸 HTML 標籤——Tailwind 的 preflight
+   把標題、清單的預設樣式都清掉了，不補這段會整段擠成一坨看不出結構。 */
+.bp-md > *:first-child { margin-top: 0; }
+.bp-md > *:last-child { margin-bottom: 0; }
+.bp-md h1, .bp-md h2, .bp-md h3, .bp-md h4 {
+  font-weight: 600; color: #1F1D17; margin: 0.75em 0 0.35em; line-height: 1.4;
+}
+.bp-md h1 { font-size: 1.15em; }
+.bp-md h2 { font-size: 1.08em; }
+.bp-md h3, .bp-md h4 { font-size: 1em; }
+.bp-md p { margin: 0.4em 0; }
+.bp-md ul, .bp-md ol { margin: 0.4em 0; padding-left: 1.25em; }
+.bp-md ul { list-style: disc; }
+.bp-md ol { list-style: decimal; }
+.bp-md li { margin: 0.15em 0; }
+.bp-md a { color: #467386; text-decoration: underline; }
+.bp-md code {
+  background: #F1EEE6; border-radius: 4px; padding: 0.1em 0.3em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em;
+}
+.bp-md pre {
+  background: #F1EEE6; border-radius: 6px; padding: 0.6em 0.75em;
+  overflow-x: auto; margin: 0.5em 0;
+}
+.bp-md pre code { background: none; padding: 0; }
+.bp-md blockquote {
+  border-left: 3px solid #E9E5DA; padding-left: 0.75em; color: #5A574E; margin: 0.5em 0;
+}
+.bp-md table { border-collapse: collapse; margin: 0.5em 0; display: block; overflow-x: auto; }
+.bp-md th, .bp-md td { border: 1px solid #E9E5DA; padding: 0.3em 0.5em; text-align: left; }
+.bp-md th { background: #F6F3EB; font-weight: 600; }
+.bp-md hr { border: 0; border-top: 1px solid #E9E5DA; margin: 0.75em 0; }
+.bp-md img { max-width: 100%; height: auto; border-radius: 6px; }

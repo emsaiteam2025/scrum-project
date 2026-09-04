@@ -5,10 +5,11 @@ import Navigation from '@/components/Navigation';
 import ScrumTooltip from '@/components/ScrumTooltip';
 import SaveIndicator from '@/components/SaveIndicator';
 import { jDays } from '@/lib/journal';
-import type { Task, DevMember, Subtask, Attachment, ProgressNote } from '@/lib/taskTypes';
+import type { Task, DevMember, Subtask, Attachment, ProgressNote, BlueprintRef } from '@/lib/taskTypes';
 import { parseRoleNames } from '@/lib/taskTypes';
 import SubtaskList from '@/components/SubtaskList';
 import AttachmentBox from '@/components/AttachmentBox';
+import BlueprintBox from '@/components/BlueprintBox';
 import ProgressLog from '@/components/ProgressLog';
 import { isSprintAdmin } from '@/lib/permissions';
 import { useAuth } from '@/components/AuthProvider';
@@ -621,6 +622,11 @@ export default function Backlog() {
     patchTask(taskId, { attachments: next }, true);
   };
 
+  // 藍圖連結同樣是一次性事件，立即寫出
+  const updateBlueprintRefs = (taskId: string, next: BlueprintRef[]) => {
+    patchTask(taskId, { blueprintRefs: next }, true);
+  };
+
   // 子任務全數完成時詢問是否把父任務標為完成。
   // 使用者按取消後，同一張任務在本次瀏覽階段不再重複詢問。
   const askedAllDoneRef = useRef<Set<string>>(new Set());
@@ -843,6 +849,12 @@ export default function Backlog() {
                   uploadedBy={user?.email || ''}
                   readOnly={isViewOnly}
                   onChange={next => updateAttachments(task.id, next)}
+                />
+                <BlueprintBox
+                  refs={task.blueprintRefs || []}
+                  addedBy={user?.email || ''}
+                  readOnly={isViewOnly}
+                  onChange={next => updateBlueprintRefs(task.id, next)}
                 />
                 <ProgressLog
                   notes={task.notes || []}
@@ -1183,6 +1195,12 @@ export default function Backlog() {
                             readOnly={isViewOnly}
                             onChange={next => updateAttachments(pbi.id, next)}
                           />
+                          <BlueprintBox
+                            refs={pbi.blueprintRefs || []}
+                            addedBy={user?.email || ''}
+                            readOnly={isViewOnly}
+                            onChange={next => updateBlueprintRefs(pbi.id, next)}
+                          />
                           <ProgressLog
                             notes={pbi.notes || []}
                             currentUserEmail={user?.email || ''}
@@ -1308,6 +1326,12 @@ export default function Backlog() {
                                 readOnly={isViewOnly}
                                 onChange={next => updateAttachments(task.id, next)}
                               />
+                              <BlueprintBox
+                                refs={task.blueprintRefs || []}
+                                addedBy={user?.email || ''}
+                                readOnly={isViewOnly}
+                                onChange={next => updateBlueprintRefs(task.id, next)}
+                              />
                               <ProgressLog
                                 notes={task.notes || []}
                                 currentUserEmail={user?.email || ''}
@@ -1427,6 +1451,12 @@ export default function Backlog() {
                                 uploadedBy={user?.email || ''}
                                 readOnly={isViewOnly}
                                 onChange={next => updateAttachments(task.id, next)}
+                              />
+                              <BlueprintBox
+                                refs={task.blueprintRefs || []}
+                                addedBy={user?.email || ''}
+                                readOnly={isViewOnly}
+                                onChange={next => updateBlueprintRefs(task.id, next)}
                               />
                               <ProgressLog
                                 notes={task.notes || []}
@@ -1578,6 +1608,12 @@ export default function Backlog() {
                                   uploadedBy={user?.email || ''}
                                   readOnly={isViewOnly}
                                   onChange={next => updateAttachments(task.id, next)}
+                                />
+                                <BlueprintBox
+                                  refs={task.blueprintRefs || []}
+                                  addedBy={user?.email || ''}
+                                  readOnly={isViewOnly}
+                                  onChange={next => updateBlueprintRefs(task.id, next)}
                                 />
                                 <ProgressLog
                                   notes={task.notes || []}

@@ -4,6 +4,7 @@ import { Plus, Trash2, Split } from 'lucide-react';
 import type { Subtask, DevMember } from '@/lib/taskTypes';
 import { canEditSubtask, type PlanningLike, type SprintLike, type UserLike } from '@/lib/permissions';
 import AttachmentBox from '@/components/AttachmentBox';
+import BlueprintBox from '@/components/BlueprintBox';
 import ProgressLog from '@/components/ProgressLog';
 
 export interface SubtaskListProps {
@@ -215,6 +216,17 @@ export default function SubtaskList({
                 onChange={next => {
                   onChange(list.map(s => s.id === sub.id
                     ? { ...s, attachments: next, updatedAt: Date.now() }
+                    : s));
+                }}
+              />
+              <BlueprintBox
+                refs={sub.blueprintRefs || []}
+                addedBy={currentUserEmail}
+                readOnly={!editable}
+                compact
+                onChange={next => {
+                  onChange(list.map(s => s.id === sub.id
+                    ? { ...s, blueprintRefs: next, updatedAt: Date.now() }
                     : s));
                 }}
               />
