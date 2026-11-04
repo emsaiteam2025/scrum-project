@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import Navigation from '@/components/Navigation';
+import { getCurrentSprintId } from '@/lib/currentSprint';
 
 interface PersonRecord {
   name: string;
@@ -47,7 +48,7 @@ export default function WorkJournal() {
   const [expandedPersons, setExpandedPersons] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) { setLoading(false); return; }
 
     (async () => {

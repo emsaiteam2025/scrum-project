@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, setDoc, onSnapshot, updateDoc, arrayUnion } from 'firebase/firestore';
 import { useAuth } from '@/components/AuthProvider';
+import { makeDraft, resolveDraft } from '@/lib/draftPolicy';
 
 const FIELD_LABELS: Record<string, Record<string, string>> = {
   planning: { sprintName: '專案名稱', goal: 'Sprint Goal', duration: '時間限制', startDate: '開始日期', po: 'PO', sm: 'SM', devs: '開發團隊', stakeholders: '利害關係人', pbis: 'PBI 清單' },
@@ -44,6 +45,22 @@ function generateChangeDiff(
 
 export type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 
+/** 被判定為過期而沒有套用的草稿，交給頁面顯示提示（savedAt 為 0 表示舊格式、時間不明） */
+export interface StaleDraftInfo {
+  savedAt: number;
+  reason: 'stale' | 'legacy';
+}
+
+const draftKeyOf = (sid: string, pageKey: string) => `draft_sprint_${sid}_${pageKey}`;
+const staleDraftKeyOf = (sid: string, pageKey: string) => `staleDraft_sprint_${sid}_${pageKey}`;
+
+// 草稿要記下「哪些欄位真的被使用者改過」，載入時才能只套用那幾個欄位，
+// 而不是把草稿裡那份可能已經過期的整體快照原封不動蓋回去。
+function dirtyKeysOf(curr: Record<string, unknown>, prev: Record<string, unknown> | null): string[] {
+  if (!prev) return Object.keys(curr);
+  return Object.keys(curr).filter(k => JSON.stringify(prev[k]) !== JSON.stringify(curr[k]));
+}
+
 export function useAutoSave<T>(pageKey: string, initialData: T) {
   const searchParams = useSearchParams();
   const urlSprintIdParam = searchParams.get('sprint');
@@ -52,6 +69,7 @@ export function useAutoSave<T>(pageKey: string, initialData: T) {
   const [data, setData] = useState<T>(initialData);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [staleDraft, setStaleDraft] = useState<StaleDraftInfo | null>(null);
 
   const isDirty = useRef(false);
   const saveGeneration = useRef(0);
@@ -115,13 +133,18 @@ export function useAutoSave<T>(pageKey: string, initialData: T) {
     const loadData = async () => {
       const isPublicViewer = localStorage.getItem('sprintRole_' + sprintId) === 'viewer_via_link';
       let mainData: Partial<T> | null = null;
+      // 該頁雲端最後一次成功寫入的時間，用來判斷本機草稿是否已經過期
+      let cloudUpdatedAt: number | undefined;
 
       if (user || isPublicViewer) {
         try {
           const docRef = doc(db, 'sprints', sprintId);
           const docSnap = await getDoc(docRef);
-          if (docSnap.exists() && docSnap.data()[pageKey]) {
-            mainData = docSnap.data()[pageKey];
+          if (docSnap.exists()) {
+            const cloud = docSnap.data();
+            if (cloud[pageKey]) mainData = cloud[pageKey];
+            const stamps = cloud.pageUpdatedAt;
+            if (stamps && typeof stamps[pageKey] === 'number') cloudUpdatedAt = stamps[pageKey];
           }
         } catch (err) {
           console.error('[AutoSave] 雲端載入失敗:', err);
@@ -135,15 +158,29 @@ export function useAutoSave<T>(pageKey: string, initialData: T) {
         }
       }
 
-      // 草稿：上次未儲存成功的資料（優先級最高）
+      // 草稿：上次沒成功寫進雲端的變更。只有在確定比雲端最後一次寫入還新時才套用，
+      // 否則就是一份過期快照——套下去會把別人這期間存好的內容一起蓋掉。
       let draftData: Partial<T> | null = null;
+      let stale: StaleDraftInfo | null = null;
       try {
-        const draft = localStorage.getItem(`draft_sprint_${sprintId}_${pageKey}`);
-        if (draft) {
-          draftData = JSON.parse(draft);
-          console.log(`[AutoSave] 發現未儲存草稿，已恢復: ${pageKey}`);
+        const key = draftKeyOf(sprintId, pageKey);
+        const raw = localStorage.getItem(key);
+        const decision = resolveDraft({ raw, cloudUpdatedAt, now: Date.now() });
+        if (decision.action === 'apply') {
+          draftData = decision.data as Partial<T>;
+          console.log(`[AutoSave] 發現未儲存草稿（比雲端新），已恢復: ${pageKey}`);
+        } else if (decision.action === 'discard') {
+          // 不套用，但留一份備份供事後追查；同時從草稿位置移除，
+          // 免得它留在瀏覽器裡，下次開頁又被當成有效資料。
+          if (raw) localStorage.setItem(staleDraftKeyOf(sprintId, pageKey), raw);
+          localStorage.removeItem(key);
+          if (decision.reason === 'stale' || decision.reason === 'legacy') {
+            stale = { savedAt: decision.savedAt ?? 0, reason: decision.reason };
+            console.warn(`[AutoSave] 草稿已過期（${decision.reason}），未套用: ${pageKey}`);
+          }
         }
       } catch {}
+      setStaleDraft(stale);
 
       const merged = { ...initialData, ...(mainData ?? {}), ...(draftData ?? {}) } as T;
       setData(merged);
@@ -199,9 +236,14 @@ export function useAutoSave<T>(pageKey: string, initialData: T) {
           if (attempt > 0) await new Promise(r => setTimeout(r, 1000 * attempt));
           const docRef = doc(db, 'sprints', sid);
           if (shouldWrite) {
-            await setDoc(docRef, { [pageKey]: payload }, { merge: true });
+            // pageUpdatedAt 記下這一頁最後成功寫入的時間，供其他裝置判斷自己手上的草稿是否過期
+            await setDoc(
+              docRef,
+              { [pageKey]: payload, pageUpdatedAt: { [pageKey]: Date.now() } },
+              { merge: true },
+            );
           }
-          localStorage.removeItem(`draft_sprint_${sid}_${pageKey}`);
+          localStorage.removeItem(draftKeyOf(sid, pageKey));
           // 只有在儲存期間沒有新的用戶編輯時，才重置 isDirty
           // 避免覆蓋儲存過程中產生的新變更
           if (saveGeneration.current === genAtStart) {
@@ -243,7 +285,7 @@ export function useAutoSave<T>(pageKey: string, initialData: T) {
       setSaveStatus('error');
     } else {
       localStorage.setItem(`sprint_${sid}_${pageKey}`, JSON.stringify(currentData));
-      localStorage.removeItem(`draft_sprint_${sid}_${pageKey}`);
+      localStorage.removeItem(draftKeyOf(sid, pageKey));
       if (saveGeneration.current === genAtStart) {
         isDirty.current = false;
       }
@@ -259,7 +301,9 @@ export function useAutoSave<T>(pageKey: string, initialData: T) {
     const isPublicViewer = !user && localStorage.getItem('sprintRole_' + sprintId) === 'viewer_via_link';
     if (isPublicViewer) return;
     try {
-      localStorage.setItem(`draft_sprint_${sprintId}_${pageKey}`, JSON.stringify(data));
+      const curr = data as Record<string, unknown>;
+      const dirty = dirtyKeysOf(curr, lastSavedDataRef.current as Record<string, unknown> | null);
+      localStorage.setItem(draftKeyOf(sprintId, pageKey), makeDraft(curr, dirty, Date.now()));
     } catch {}
   }, [data, loading, sprintId, pageKey, user]);
 
@@ -333,7 +377,9 @@ export function useAutoSave<T>(pageKey: string, initialData: T) {
       const isPublicViewer = localStorage.getItem('sprintRole_' + sid) === 'viewer_via_link';
       if (isPublicViewer) return;
       try {
-        localStorage.setItem(`draft_sprint_${sid}_${pageKey}`, JSON.stringify(dataRef.current));
+        const curr = dataRef.current as Record<string, unknown>;
+        const dirty = dirtyKeysOf(curr, lastSavedDataRef.current as Record<string, unknown> | null);
+        localStorage.setItem(draftKeyOf(sid, pageKey), makeDraft(curr, dirty, Date.now()));
       } catch {}
     };
   }, [pageKey]);
@@ -397,5 +443,7 @@ export function useAutoSave<T>(pageKey: string, initialData: T) {
     });
   };
 
-  return { data, updateData, syncData, loading, forceSave, saveStatus };
+  const dismissStaleDraft = useCallback(() => setStaleDraft(null), []);
+
+  return { data, updateData, syncData, loading, forceSave, saveStatus, staleDraft, dismissStaleDraft, sprintId };
 }

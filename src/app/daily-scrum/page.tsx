@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { Task } from '@/lib/taskTypes';
 import DailyProgressDigest from '@/components/DailyProgressDigest';
+import { getCurrentSprintId } from '@/lib/currentSprint';
 
 function AutoGrowTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -21,6 +22,7 @@ import Navigation from '@/components/Navigation';
 import ScrumTooltip from '@/components/ScrumTooltip';
 import SaveIndicator from '@/components/SaveIndicator';
 import CountdownTimer from '@/components/CountdownTimer';
+import StaleDraftNotice from '@/components/StaleDraftNotice';
 import {
   Clock, Target, AlertTriangle, ClipboardList, CalendarDays,
   User, Users, BarChart2, RefreshCw, ChevronDown,
@@ -54,7 +56,7 @@ const qIconEl = (key: 'Q1' | 'Q2' | 'Q3') => {
 export default function DailyScrum() {
   const [sprintDays, setSprintDays] = useState<number>(30);
 
-  const { data, updateData, loading, saveStatus, forceSave } = useAutoSave('daily', {
+  const { data, updateData, loading, saveStatus, forceSave, staleDraft, dismissStaleDraft, sprintId: pageSprintId } = useAutoSave('daily', {
     completedDays: [] as boolean[],
     dailyNotes: {} as Record<number, string>,
     dailyNotesQ1: {} as Record<number, string>,
@@ -119,7 +121,7 @@ export default function DailyScrum() {
   }, []);
 
   useEffect(() => {
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) return;
     const timeLimitToDays = (tl: unknown): number | null => {
       if (tl === '30d') return 30;
@@ -342,7 +344,7 @@ export default function DailyScrum() {
   };
 
   const loadBacklogTasks = useCallback(async () => {
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) return;
     setLoadingTasks(true);
     try {
@@ -361,7 +363,7 @@ export default function DailyScrum() {
   useEffect(() => { loadBacklogTasks(); }, [loadBacklogTasks]);
 
   const cycleStatus = async (taskId: string) => {
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) return;
     const cycle: Record<string, BacklogTask['status']> = { todo: 'doing', doing: 'done', done: 'todo' };
     const task = backlogTasks.find(t => t.id === taskId);
@@ -408,6 +410,7 @@ export default function DailyScrum() {
 
   return (
     <main className="min-h-screen bg-[#FAF9F5] p-4 md:p-8 font-sans text-[#1F1D17]">
+      <StaleDraftNotice info={staleDraft} onDismiss={dismissStaleDraft} />
       <div className="w-full space-y-6">
 
         <div className="flex flex-col items-center">
@@ -1020,7 +1023,7 @@ export default function DailyScrum() {
 
         <div className="flex justify-end pt-2">
           <Link
-            href="/review"
+            href={pageSprintId ? `/review?sprint=${pageSprintId}` : '/review'}
             className="inline-flex items-center gap-2 bg-[#C96442] text-white px-8 py-3 rounded-[9px] font-semibold text-sm hover:bg-[#7A3520] hover:shadow-md hover:-translate-y-[1px] transition-all duration-150"
           >
             前往 Sprint Review (檢視會議) <ArrowRight size={16} strokeWidth={1.75} />

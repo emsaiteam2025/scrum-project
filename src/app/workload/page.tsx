@@ -1,4 +1,5 @@
 "use client";
+import { rememberSprintName } from '@/lib/currentSprint';
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
@@ -632,7 +633,8 @@ export default function WorkloadPage() {
                                 onClick={() => {
                                   localStorage.setItem('currentSprintId', t.sprintId);
                                   localStorage.setItem('currentSprintName', t.sprintName);
-                                  window.location.href = '/backlog';
+                                  rememberSprintName(t.sprintId, t.sprintName);
+                                  window.location.href = `/backlog?sprint=${t.sprintId}`;
                                 }}
                                 className="w-full flex items-center gap-3 text-sm bg-[#f4f1ea] rounded-xl px-3 py-2 hover:bg-[#e8eedd] border border-transparent hover:border-[#8fb996] transition-all cursor-pointer text-left">
                                 <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot(t.status)}`} />

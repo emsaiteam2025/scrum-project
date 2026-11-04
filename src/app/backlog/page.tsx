@@ -14,11 +14,13 @@ import ProgressLog from '@/components/ProgressLog';
 import { isSprintAdmin } from '@/lib/permissions';
 import { useAuth } from '@/components/AuthProvider';
 import { updateTaskInSprint, appendNoteInSprint, deleteNoteInSprint, makeNote } from '@/lib/myTasks';
+import StaleDraftNotice from '@/components/StaleDraftNotice';
 import {
   Camera, Kanban, Target, BarChart2,
   ChevronUp, ChevronDown, Copy, Pencil, Trash2,
   Bot, Plus, Save, CheckCircle2, Layers, Palette, X,
 } from 'lucide-react';
+import { getCurrentSprintId } from '@/lib/currentSprint';
 
 const initialTasks: Task[] = [];
 
@@ -43,7 +45,7 @@ export default function Backlog() {
   const { user } = useAuth();
   // 子任務與附件都需要 sprintId；不可在 JSX 內直接讀 localStorage（會造成 hydration 不一致）
   const [currentSprintId, setCurrentSprintId] = useState('');
-  useEffect(() => { setCurrentSprintId(localStorage.getItem('currentSprintId') || ''); }, []);
+  useEffect(() => { setCurrentSprintId(getCurrentSprintId() || ''); }, []);
   // 公開連結的檢視者（未登入且帶 viewer_via_link 旗標）不得上傳／刪除附件或編輯子任務。
   // 已登入且有編輯權的使用者，Navigation 會非同步清掉舊旗標，所以這裡用 !user 一起判斷。
   // 必須在 effect 內讀 localStorage，避免 SSR/CSR hydration 不一致。
@@ -59,7 +61,7 @@ export default function Backlog() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const deletedPbiIds = useRef<Set<string>>(new Set());
 
-  const { data, updateData, syncData, loading, forceSave, saveStatus } = useAutoSave('backlog', {
+  const { data, updateData, syncData, loading, forceSave, saveStatus, staleDraft, dismissStaleDraft } = useAutoSave('backlog', {
     sprintDays: 30 as number | string,
     tasks: initialTasks,
     sprintGoal: '',
@@ -112,7 +114,7 @@ export default function Backlog() {
     const syncWhatsFromPlanning = async () => {
       try {
         if (Date.now() - photoRestoredAt.current < 15000) return;
-        const sprintId = localStorage.getItem('currentSprintId');
+        const sprintId = getCurrentSprintId();
         if (!sprintId) return;
         const { getAuth } = await import('firebase/auth');
         const { doc, getDoc } = await import('firebase/firestore');
@@ -225,7 +227,7 @@ export default function Backlog() {
   }, []);
 
   useEffect(() => {
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) return;
     try {
       const stored = localStorage.getItem(`deleted_pbis_${sprintId}`);
@@ -244,7 +246,7 @@ export default function Backlog() {
   }, [tasks, loading]);
 
   useEffect(() => {
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) return;
     const loadPo = async () => {
       try {
@@ -371,7 +373,7 @@ export default function Backlog() {
       setTasks(restoredTasks);
       photoRestoredAt.current = Date.now();
       deletedPbiIds.current = new Set();
-      const sid = localStorage.getItem('currentSprintId');
+      const sid = getCurrentSprintId();
       if (sid) localStorage.removeItem(`deleted_pbis_${sid}`);
       setTimeout(() => forceSave && forceSave(), 100);
       alert(`✅ 成功從照片還原 ${restoredTasks.length} 個項目！`);
@@ -424,7 +426,7 @@ export default function Backlog() {
     const target = data.tasks.find(t => t.id === id);
     if (target?.type === 'pbi') {
       deletedPbiIds.current.add(id);
-      const sprintId = localStorage.getItem('currentSprintId');
+      const sprintId = getCurrentSprintId();
       if (sprintId) {
         try { localStorage.setItem(`deleted_pbis_${sprintId}`, JSON.stringify(Array.from(deletedPbiIds.current))); } catch {}
       }
@@ -470,7 +472,7 @@ export default function Backlog() {
     const patch = pendingTaskPatch.current.get(taskId);
     if (!patch) return;
     pendingTaskPatch.current.delete(taskId);
-    const sid = localStorage.getItem('currentSprintId') || currentSprintId;
+    const sid = getCurrentSprintId() || currentSprintId;
     if (!sid) return;
     try {
       // 先把待存的一般欄位（例如剛新增、尚未寫入雲端的任務）落地，
@@ -565,7 +567,7 @@ export default function Backlog() {
     optimistic: (prev: Task[]) => Task[]
   ) => {
     setSyncTasks(optimistic);
-    const sid = localStorage.getItem('currentSprintId') || currentSprintId;
+    const sid = getCurrentSprintId() || currentSprintId;
     if (!sid) return;
     const actor = { email: user?.email ?? null, displayName: user?.displayName ?? null };
     try {
@@ -875,6 +877,7 @@ export default function Backlog() {
 
   return (
     <main className="min-h-screen bg-[#FAF9F5] p-4 md:p-8 font-sans text-[#1F1D17]">
+      <StaleDraftNotice info={staleDraft} onDismiss={dismissStaleDraft} />
       <div className="w-full space-y-6">
 
         <div className="flex flex-col items-center">

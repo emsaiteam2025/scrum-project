@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { BookOpen, Brain, ClipboardList, Check, Eye, Pencil, X, ListChecks } from 'lucide-react';
+import { getCurrentSprintId, getCachedSprintName, rememberSprintName } from '@/lib/currentSprint';
 
 const pageNameMap: Record<string, string> = {
   planning: 'Sprint Planning',
@@ -47,14 +48,32 @@ export default function Navigation() {
     if (urlSprintId) {
       localStorage.setItem('currentSprintId', urlSprintId);
     }
-    const sprintId = urlSprintId || localStorage.getItem('currentSprintId') || '';
+    const sprintId = urlSprintId || getCurrentSprintId() || '';
     if (sprintId) {
       setCurrentSprintId(sprintId);
       setIsViewMode(localStorage.getItem('sprintRole_' + sprintId) === 'viewer_via_link');
     }
-    const sprintName = localStorage.getItem('currentSprintName');
+    // 名稱依「這個分頁的」sprint id 取，不可讀共用的 currentSprintName（會被別的分頁蓋掉）
+    const sprintName = getCachedSprintName(sprintId || null);
     if (sprintName) setCurrentSprintName(sprintName);
   }, []);
+
+  // 以雲端名稱為準（快取可能是舊的或還沒有）
+  useEffect(() => {
+    if (!currentSprintId || loading) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, 'sprints', currentSprintId));
+        const name = snap.exists() ? (snap.data().name as string | undefined) : undefined;
+        if (!cancelled && name) {
+          setCurrentSprintName(name);
+          rememberSprintName(currentSprintId, name);
+        }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [currentSprintId, user, loading]);
 
   // 登入後重新驗證角色：若 localStorage 有 viewer_via_link 但實際有編輯權，清除舊旗標
   useEffect(() => {
@@ -81,7 +100,7 @@ export default function Navigation() {
   }, [user, currentSprintId]);
 
   const openHistory = async () => {
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) return;
     setShowHistory(true);
     setHistoryLoading(true);
@@ -138,7 +157,7 @@ export default function Navigation() {
             <ListChecks size={15} strokeWidth={1.75} />
             我的工作
           </Link>
-          <span className="text-[10px] font-mono text-[#B5B2A6] ml-1">v1.0.262</span>
+          <span className="text-[10px] font-mono text-[#B5B2A6] ml-1">v1.0.263</span>
         </div>
 
         {currentSprintName && (

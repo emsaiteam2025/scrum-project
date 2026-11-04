@@ -1,12 +1,13 @@
 {
   "name": "scrum-project",
-  "version": "1.0.262",
+  "version": "1.0.263",
   "private": true,
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3033",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
     "@types/markdown-it": "^14.2.0",

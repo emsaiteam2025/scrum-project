@@ -8,6 +8,7 @@ import ScrumTooltip from '@/components/ScrumTooltip';
 import SaveIndicator from '@/components/SaveIndicator';
 import CountdownTimer from '@/components/CountdownTimer';
 import { Mic, Square, Sparkles, Globe, TrendingUp, Target, ArrowRight, Save } from 'lucide-react';
+import StaleDraftNotice from '@/components/StaleDraftNotice';
 
 type SummaryLevel = '詳細' | '適中' | '精簡';
 
@@ -293,7 +294,7 @@ function VoiceTextSection({
 }
 
 export default function SprintReview() {
-  const { data, updateData, loading, saveStatus } = useAutoSave('review', {
+  const { data, updateData, loading, saveStatus, staleDraft, dismissStaleDraft, sprintId: pageSprintId } = useAutoSave('review', {
     opening: '',
     demo: '',
     market: '',
@@ -304,6 +305,7 @@ export default function SprintReview() {
 
   return (
     <main className="min-h-screen bg-[#FAF9F5] p-4 md:p-8 font-sans text-[#1F1D17]">
+      <StaleDraftNotice info={staleDraft} onDismiss={dismissStaleDraft} />
       <div className="w-full space-y-6">
 
         <div className="flex flex-col items-center">
@@ -431,7 +433,7 @@ export default function SprintReview() {
 
         <div className="flex justify-end pt-2">
           <Link
-            href="/retrospective"
+            href={pageSprintId ? `/retrospective?sprint=${pageSprintId}` : '/retrospective'}
             className="inline-flex items-center gap-2 bg-[#C96442] text-white px-8 py-3 rounded-[9px] font-semibold text-sm hover:bg-[#7A3520] hover:shadow-md hover:-translate-y-[1px] transition-all duration-150"
           >
             前往 Sprint Retrospective (回顧會議) <ArrowRight size={16} strokeWidth={1.75} />

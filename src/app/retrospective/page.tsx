@@ -10,6 +10,8 @@ import ActionItemsDigest, { type DigestSprint } from '@/components/ActionItemsDi
 import { useAuth } from '@/components/AuthProvider';
 import { fetchAccessibleSprints } from '@/lib/sprints';
 import { BookOpen, Music, FileText, Sprout, AlertTriangle, Zap, Target, Play, Square, CheckCircle2, Save } from 'lucide-react';
+import StaleDraftNotice from '@/components/StaleDraftNotice';
+import { getCurrentSprintId } from '@/lib/currentSprint';
 
 function parseYoutubeId(url: string): string | null {
   const match = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
@@ -55,7 +57,7 @@ export default function SprintRetrospective() {
     setEmbedId(null);
   };
 
-  const { data, updateData, loading, saveStatus } = useAutoSave('retrospective', {
+  const { data, updateData, loading, saveStatus, staleDraft, dismissStaleDraft } = useAutoSave('retrospective', {
     previousActions: '',
     keepStart: '',
     problemStop: '',
@@ -68,7 +70,7 @@ export default function SprintRetrospective() {
   const [allSprints, setAllSprints] = useState<DigestSprint[]>([]);
   const [currentSprintId, setCurrentSprintId] = useState<string | null>(null);
   useEffect(() => {
-    setCurrentSprintId(localStorage.getItem('currentSprintId'));
+    setCurrentSprintId(getCurrentSprintId());
     if (!user) return;
     fetchAccessibleSprints<DigestSprint>({ uid: user.uid, email: user.email })
       .then(setAllSprints)
@@ -77,6 +79,7 @@ export default function SprintRetrospective() {
 
   return (
     <main className="min-h-screen bg-[#FAF9F5] p-4 md:p-8 font-sans text-[#1F1D17]">
+      <StaleDraftNotice info={staleDraft} onDismiss={dismissStaleDraft} />
       <div className="w-full space-y-6">
 
         <div className="flex flex-col items-center">

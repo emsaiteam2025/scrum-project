@@ -1,4 +1,5 @@
 "use client";
+import { rememberSprintName } from '@/lib/currentSprint';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
@@ -915,6 +916,7 @@ export default function SprintList() {
       localStorage.setItem('sprints', JSON.stringify(updated));
     }
     
+    rememberSprintName(id, newName);
     if (localStorage.getItem('currentSprintId') === id) {
       localStorage.setItem('currentSprintName', newName);
     }
@@ -1073,6 +1075,7 @@ export default function SprintList() {
   const selectSprint = async (id: string, name: string) => {
     localStorage.setItem('currentSprintId', id);
     localStorage.setItem('currentSprintName', name);
+    rememberSprintName(id, name);
     // 根據用戶在此 sprint 的角色決定存取模式
     const sprint = sprints.find(s => s.id === id);
     if (sprint) {

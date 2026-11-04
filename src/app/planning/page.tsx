@@ -2,10 +2,12 @@
 import React, { useState, useRef } from 'react';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import Link from 'next/link';
+import { getCurrentSprintId, getCachedSprintName, rememberSprintName } from '@/lib/currentSprint';
 
 import Navigation from '@/components/Navigation';
 import ScrumTooltip from '@/components/ScrumTooltip';
 import { planningToSprintPlanning, isShallowEqualJSON, type RightPlanning } from '@/lib/planningSync';
+import StaleDraftNotice from '@/components/StaleDraftNotice';
 import {
   Key, Mic, HelpCircle, Target, Wrench,
   Zap, Plus, Sparkles, Trash2, Sprout,
@@ -27,7 +29,7 @@ export default function Home() {
     } catch {}
   }, []);
 
-  const { data, updateData, loading } = useAutoSave('planning', {
+  const { data, updateData, loading, staleDraft, dismissStaleDraft, sprintId: pageSprintId } = useAutoSave('planning', {
     poIdea: '',
     timeLimit: '2',
     startDate: '',
@@ -88,7 +90,7 @@ export default function Home() {
   // 把成員表裡填了 email 的人自動加進 Sprint 協作者（editor），
   // 讓他登入後能讀到這個 Sprint。已存在者不覆蓋其原有角色。
   const syncMembersToCollaborators = React.useCallback(async () => {
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) return;
     const memberEmails = (data.devsList || [])
       .map(d => (d.email || '').trim().toLowerCase())
@@ -122,12 +124,15 @@ export default function Home() {
     const savedKey = localStorage.getItem('openai_api_key');
     if (savedKey) setApiKey(savedKey);
 
-    const sprintId = localStorage.getItem('currentSprintId');
+    const sprintId = getCurrentSprintId();
     if (!sprintId) {
       const savedSprintName = localStorage.getItem('currentSprintName');
       if (savedSprintName) setProjectName(savedSprintName);
       return;
     }
+    // 先顯示這個 sprint 自己的快取名稱，再以雲端為準
+    const cached = getCachedSprintName(sprintId);
+    if (cached) setProjectName(cached);
 
     (async () => {
       try {
@@ -137,12 +142,10 @@ export default function Home() {
         if (snap.exists() && snap.data().name) {
           const name = snap.data().name as string;
           setProjectName(name);
-          localStorage.setItem('currentSprintName', name);
+          rememberSprintName(sprintId, name);
           return;
         }
       } catch {}
-      const savedSprintName = localStorage.getItem('currentSprintName');
-      if (savedSprintName) setProjectName(savedSprintName);
     })();
   }, []);
 
@@ -151,7 +154,7 @@ export default function Home() {
   // 優先從 Firestore users/{uid}.currentSprintId 取得 sprintId，解決不同 port localStorage 不同步問題
   React.useEffect(() => {
     if (loading) return;
-    const sprintId = typeof window !== 'undefined' ? localStorage.getItem('currentSprintId') : null;
+    const sprintId = typeof window !== 'undefined' ? getCurrentSprintId() : null;
     if (!sprintId) return;
     const timer = setTimeout(async () => {
       try {
@@ -176,11 +179,12 @@ export default function Home() {
   const handleProjectNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setProjectName(value);
-    localStorage.setItem('currentSprintName', value);
+    // 在按下的當下就決定是哪個 sprint，避免 1 秒後才讀、期間別的分頁已切換
+    const sprintId = getCurrentSprintId();
+    if (sprintId) rememberSprintName(sprintId, value);
 
     if (projectNameTimerRef.current) clearTimeout(projectNameTimerRef.current);
     projectNameTimerRef.current = setTimeout(async () => {
-      const sprintId = localStorage.getItem('currentSprintId');
       if (!sprintId) return;
       try {
         const { doc, setDoc } = await import('firebase/firestore');
@@ -484,6 +488,7 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-[#FAF9F5] p-8 font-sans text-[#1F1D17]">
+      <StaleDraftNotice info={staleDraft} onDismiss={dismissStaleDraft} />
       <div className="w-full space-y-6">
 
         <Navigation />
@@ -851,7 +856,7 @@ export default function Home() {
 
             <div className="flex justify-end pt-6">
               <Link
-                href="/backlog"
+                href={pageSprintId ? `/backlog?sprint=${pageSprintId}` : '/backlog'}
                 className="inline-flex items-center gap-2 bg-[#C96442] text-white px-8 py-3 rounded-[9px] font-semibold text-sm hover:bg-[#7A3520] hover:shadow-md hover:-translate-y-[1px] transition-all duration-150"
               >
                 儲存計畫並前往 Backlog
