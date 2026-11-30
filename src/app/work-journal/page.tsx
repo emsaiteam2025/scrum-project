@@ -53,7 +53,7 @@ export default function WorkJournal() {
 
     (async () => {
       try {
-        const { doc, getDoc } = await import('firebase/firestore');
+        const { doc, getDoc } = await import('@/lib/localdb');
         const { db } = await import('@/lib/firebase');
         const snap = await getDoc(doc(db, 'sprints', sprintId));
         if (!snap.exists()) { setLoading(false); return; }

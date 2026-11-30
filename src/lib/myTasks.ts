@@ -6,7 +6,7 @@
 // 寫回：/my-tasks 同時面對多個 Sprint，useAutoSave（綁定單一 sprintId）不適用。
 // 改用 transaction 先讀最新 tasks 再只改目標項目，避免整包覆寫蓋掉他人編輯。
 
-import { doc, runTransaction, arrayUnion } from 'firebase/firestore';
+import { doc, runTransaction, arrayUnion } from '@/lib/localdb';
 import { db } from './firebase';
 import type { Task, Subtask, ProgressNote } from './taskTypes';
 import { normEmail } from './permissions';

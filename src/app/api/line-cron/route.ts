@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, getDoc, query, where } from 'firebase/firestore';
+import { db } from '@/lib/server/localdb-direct';
+import { collection, getDocs, doc, getDoc, query, where } from '@/lib/server/localdb-direct';
 import { lineMultiPush } from '@/lib/line';
 import {
   assembleJournalRaw, buildDailyText, buildWeeklyText,

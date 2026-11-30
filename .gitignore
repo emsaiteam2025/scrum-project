@@ -48,3 +48,6 @@ screenshots/
 uploads/
 tweaks-panel.jsx
 *.html
+
+# 本地資料庫與附件
+/data

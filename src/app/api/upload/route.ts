@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
-import { put, del } from '@vercel/blob';
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { DATA_DIR } from '@/lib/server/store';
 import { verifyRequestUser } from '@/lib/verifyAuth';
+
+const UPLOAD_ROOT = path.join(DATA_DIR, 'uploads');
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -22,13 +27,6 @@ export async function POST(req: Request) {
   const actor = await verifyRequestUser(req);
   if (!actor) {
     return NextResponse.json({ error: '請先登入後再上傳檔案。' }, { status: 401 });
-  }
-
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return NextResponse.json(
-      { error: '尚未設定 BLOB_READ_WRITE_TOKEN，請先在 Vercel 建立 Blob 儲存並執行 vercel env pull。' },
-      { status: 500 }
-    );
   }
 
   let form: FormData;
@@ -58,10 +56,11 @@ export async function POST(req: Request) {
 
   try {
     const safeName = file.name.replace(/[^\w.\-一-龥]/g, '_');
-    const blob = await put(`scrum/${sprintId}/${safeName}`, file, {
-      access: 'private',
-      addRandomSuffix: true,
-    });
+    const pathname = `scrum/${sprintId}/${crypto.randomBytes(5).toString('hex')}-${safeName}`;
+    const full = path.join(UPLOAD_ROOT, pathname);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, Buffer.from(await file.arrayBuffer()));
+    const blob = { url: `/api/blob?p=${encodeURIComponent(pathname)}`, pathname };
 
     return NextResponse.json({
       id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -85,9 +84,6 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: '請先登入後再刪除檔案。' }, { status: 401 });
   }
 
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return NextResponse.json({ error: '尚未設定 BLOB_READ_WRITE_TOKEN。' }, { status: 500 });
-  }
   let body: unknown;
   try {
     body = await req.json();
@@ -102,7 +98,11 @@ export async function DELETE(req: Request) {
   }
 
   try {
-    await del(pathname);
+    const full = path.resolve(UPLOAD_ROOT, pathname);
+    if (!full.startsWith(UPLOAD_ROOT + path.sep)) {
+      return NextResponse.json({ error: '檔案路徑不正確。' }, { status: 400 });
+    }
+    fs.rmSync(full, { force: true });
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[upload] 刪除失敗', err);

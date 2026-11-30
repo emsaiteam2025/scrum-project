@@ -125,7 +125,7 @@ export default function MyTasks() {
           onClick={signInWithGoogle}
           className="bg-[#1F1D17] text-white text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-[#5A574E] transition-colors"
         >
-          使用 Google 登入
+          使用 登入
         </button>
       </div>
     );

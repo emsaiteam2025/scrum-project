@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { db } from '@/lib/firebase';
-import { collection, doc, getDocs, getDoc, query, where } from 'firebase/firestore';
+import { collection, doc, getDocs, getDoc, query, where } from '@/lib/localdb';
 
 interface Sprint {
   id: string;

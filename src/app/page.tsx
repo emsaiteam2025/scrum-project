@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { db } from '@/lib/firebase';
-import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, query, where } from '@/lib/localdb';
 import { isSprintInProgress as isSprintInProgressRule } from '@/lib/journal';
 import { BookOpen, Settings, BarChart2, ClipboardList, Plus, Folder, Zap, CheckCircle2, Scale, LayoutGrid, Calendar, ChevronRight, RefreshCw, Users, Target, X, Circle } from 'lucide-react';
 
@@ -306,7 +306,7 @@ export default function SprintList() {
     if (!user) return;
     setLineUsersLoading(true);
     try {
-      const { collection: col, getDocs: gd } = await import('firebase/firestore');
+      const { collection: col, getDocs: gd } = await import('@/lib/localdb');
       const snap = await gd(col(db, 'lineUsers'));
       const list = snap.docs
         .map(d => d.data() as { lineUserId: string; displayName: string; blocked?: boolean })
@@ -323,7 +323,7 @@ export default function SprintList() {
     localStorage.setItem('lineSettings', JSON.stringify(payload));
     // 同步到 Firebase（lineSchedule collection）
     try {
-      const { doc: fd, setDoc: sd } = await import('firebase/firestore');
+      const { doc: fd, setDoc: sd } = await import('@/lib/localdb');
       await sd(fd(db, 'lineSchedule', user.uid), {
         ...schedule,
         recipients,
@@ -406,7 +406,7 @@ export default function SprintList() {
   // 當日誌文字更新時，同步到 Firebase 供定時發送使用
   useEffect(() => {
     if (!user || (!journalDailyText && !journalWeeklyText)) return;
-    import('firebase/firestore').then(({ doc: fd, setDoc: sd }) => {
+    import('@/lib/localdb').then(({ doc: fd, setDoc: sd }) => {
       sd(fd(db, 'lineSchedule', user.uid), {
         sprintIds: Array.from(selectedSprintIds),
         lastDailyText: journalDailyText,
@@ -492,7 +492,7 @@ export default function SprintList() {
               if (user) {
                 alert('您沒有權限檢視此專案。請聯絡專案擁有者將您加入協作者。');
               } else {
-                alert('此專案需要登入才能檢視。請先以 Google 帳號登入後再開啟連結。');
+                alert('此專案需要登入才能檢視。請先登入後再開啟連結。');
               }
             } else if (fetchError) {
               alert(`讀取專案時發生錯誤：${fetchError?.message || fetchError}\n請檢查網路或 Firebase 設定。`);
@@ -1137,7 +1137,7 @@ export default function SprintList() {
                   className="bg-[#FFFFFF] text-[#1F1D17] px-4 py-2.5 rounded-[9px] font-medium text-sm shadow-[0_1px_2px_rgba(0,0,0,.04)] hover:shadow-[0_10px_30px_-18px_rgba(0,0,0,.15)] hover:-translate-y-px transition-all border border-[#E9E5DA] flex items-center gap-2"
                 >
                   <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-5 h-5" />
-                  Google 登入
+                  登入
                 </button>
               ) : (
                 <button
@@ -1997,9 +1997,9 @@ export default function SprintList() {
                </div>
 
                <div className="space-y-3">
-                 <h3 className="font-semibold text-sm text-[#1F1D17]">新增協作者 (Google Email)</h3>
+                 <h3 className="font-semibold text-sm text-[#1F1D17]">新增協作者 (帳號 Email)</h3>
                  <p className="text-[10px] text-[#8B887E] bg-[#F6F3EB] border border-[#E9E5DA] rounded-lg px-3 py-2 leading-relaxed">
-                   輸入對方的 Google Email 後點擊「邀請加入」。對方以該 Google 帳號登入後，即可在主頁看到共享的 Sprint。
+                   輸入對方註冊的 Email 後點擊「邀請加入」。對方以該 Email 帳號登入後，即可在主頁看到共享的 Sprint。
                  </p>
                  <div className="flex gap-2">
                    <input

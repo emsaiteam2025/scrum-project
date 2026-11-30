@@ -2,7 +2,7 @@
 // 「我擁有的」與「我是協作者的」是兩個獨立查詢，Firestore 無法用單一 query 表達，
 // 因此分開查再合併去重。兩邊各自 try/catch：其中一個因權限失敗時，另一個仍要有資料。
 
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from '@/lib/localdb';
 import { db } from './firebase';
 
 export interface SprintUser {

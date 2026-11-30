@@ -98,7 +98,7 @@ export default function Home() {
     if (memberEmails.length === 0) return;
 
     try {
-      const { doc, getDoc, setDoc } = await import('firebase/firestore');
+      const { doc, getDoc, setDoc } = await import('@/lib/localdb');
       const { db } = await import('@/lib/firebase');
       const ref = doc(db, 'sprints', sprintId);
       const snap = await getDoc(ref);
@@ -136,7 +136,7 @@ export default function Home() {
 
     (async () => {
       try {
-        const { doc, getDoc } = await import('firebase/firestore');
+        const { doc, getDoc } = await import('@/lib/localdb');
         const { db } = await import('@/lib/firebase');
         const snap = await getDoc(doc(db, 'sprints', sprintId));
         if (snap.exists() && snap.data().name) {
@@ -158,7 +158,7 @@ export default function Home() {
     if (!sprintId) return;
     const timer = setTimeout(async () => {
       try {
-        const { doc, getDoc, setDoc } = await import('firebase/firestore');
+        const { doc, getDoc, setDoc } = await import('@/lib/localdb');
         const { db } = await import('@/lib/firebase');
 
         const ref = doc(db, 'sprints', sprintId);
@@ -187,7 +187,7 @@ export default function Home() {
     projectNameTimerRef.current = setTimeout(async () => {
       if (!sprintId) return;
       try {
-        const { doc, setDoc } = await import('firebase/firestore');
+        const { doc, setDoc } = await import('@/lib/localdb');
         const { db } = await import('@/lib/firebase');
         await setDoc(doc(db, 'sprints', sprintId), { name: value }, { merge: true });
       } catch (err) {

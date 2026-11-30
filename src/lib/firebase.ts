@@ -1,26 +1,69 @@
-// Import the functions you need from the SDKs you need
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+// 本地版：不再使用 Firebase。這個檔名保留是為了讓既有的 import 不用全改。
+//   - db   ：本地資料庫（SQLite，經由 /api/db）
+//   - auth ：本地帳號系統（email + 密碼，session cookie）
 
-// ⚠️ 請替換為您的 Firebase 專案設定 (Firebase Console -> Project Settings -> General -> Your apps)
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "YOUR_API_KEY",
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "YOUR_PROJECT_ID",
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "YOUR_SENDER_ID",
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "YOUR_APP_ID"
-};
+import { db } from './localdb';
 
-// Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
-const db = getFirestore(app);
-const googleProvider = new GoogleAuthProvider();
-// 強制每次登入都跳出選擇帳號的視窗，避免自動登入預設帳號
-googleProvider.setCustomParameters({
-  prompt: 'select_account'
-});
+export interface AuthUser {
+  uid: string;
+  email: string;
+  displayName: string;
+  getIdToken: () => Promise<string>;
+}
 
-export { app, auth, db, googleProvider, signInWithPopup, signOut };
+type Listener = (u: AuthUser | null) => void;
+
+const listeners = new Set<Listener>();
+let token = '';
+
+const auth: { currentUser: AuthUser | null; ready: boolean } = { currentUser: null, ready: false };
+
+function toUser(u: { uid: string; email: string; name?: string }): AuthUser {
+  return { uid: u.uid, email: u.email, displayName: u.name || '', getIdToken: async () => token };
+}
+
+function setUser(u: AuthUser | null) {
+  auth.currentUser = u;
+  auth.ready = true;
+  listeners.forEach(l => l(u));
+}
+
+export function onAuthStateChanged(cb: Listener): () => void {
+  listeners.add(cb);
+  if (auth.ready) cb(auth.currentUser);
+  else if (listeners.size === 1 || !pending) refresh();
+  return () => { listeners.delete(cb); };
+}
+
+let pending: Promise<void> | null = null;
+function refresh() {
+  if (pending) return pending;
+  pending = fetch('/api/auth/me', { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(j => { token = j.token || ''; setUser(j.user ? toUser(j.user) : null); })
+    .catch(() => setUser(null))
+    .finally(() => { pending = null; });
+  return pending;
+}
+
+async function post(path: string, body: unknown) {
+  const res = await fetch(path, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    credentials: 'same-origin', body: JSON.stringify(body),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || '操作失敗');
+  token = j.token || token;
+  setUser(toUser(j.user));
+}
+
+export const signIn = (email: string, password: string) => post('/api/auth/login', { email, password });
+export const register = (email: string, password: string, name: string) =>
+  post('/api/auth/register', { email, password, name });
+export async function signOut() {
+  await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+  token = '';
+  setUser(null);
+}
+
+export { db, auth };

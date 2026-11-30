@@ -116,10 +116,8 @@ export default function Backlog() {
         if (Date.now() - photoRestoredAt.current < 15000) return;
         const sprintId = getCurrentSprintId();
         if (!sprintId) return;
-        const { getAuth } = await import('firebase/auth');
-        const { doc, getDoc } = await import('firebase/firestore');
-        const { db, app } = await import('@/lib/firebase');
-        const auth = getAuth(app);
+        const { doc, getDoc } = await import('@/lib/localdb');
+        const { db, auth } = await import('@/lib/firebase');
         const isPublicViewer = localStorage.getItem('sprintRole_' + sprintId) === 'viewer_via_link';
         let planningData = null;
         if (auth.currentUser || isPublicViewer) {
@@ -250,7 +248,7 @@ export default function Backlog() {
     if (!sprintId) return;
     const loadPo = async () => {
       try {
-        const { doc, getDoc } = await import('firebase/firestore');
+        const { doc, getDoc } = await import('@/lib/localdb');
         const { db } = await import('@/lib/firebase');
         const snap = await getDoc(doc(db, 'sprints', sprintId));
         if (snap.exists()) {

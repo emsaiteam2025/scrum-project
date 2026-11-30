@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { db } from '@/lib/server/localdb-direct';
+import { doc, setDoc } from '@/lib/server/localdb-direct';
 import { verifyLineSignature } from '@/lib/line';
 
 export async function POST(req: NextRequest) {

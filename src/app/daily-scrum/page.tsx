@@ -131,7 +131,7 @@ export default function DailyScrum() {
     };
     const load = async () => {
       try {
-        const { doc, getDoc } = await import('firebase/firestore');
+        const { doc, getDoc } = await import('@/lib/localdb');
         const { db } = await import('@/lib/firebase');
         const snap = await getDoc(doc(db, 'sprints', sprintId));
         if (snap.exists()) {
@@ -348,7 +348,7 @@ export default function DailyScrum() {
     if (!sprintId) return;
     setLoadingTasks(true);
     try {
-      const { doc, getDoc } = await import('firebase/firestore');
+      const { doc, getDoc } = await import('@/lib/localdb');
       const { db } = await import('@/lib/firebase');
       const snap = await getDoc(doc(db, 'sprints', sprintId));
       if (snap.exists()) {
@@ -371,7 +371,7 @@ export default function DailyScrum() {
     const next = cycle[task.status] ?? 'todo';
     setBacklogTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: next } : t));
     try {
-      const { doc, getDoc, updateDoc } = await import('firebase/firestore');
+      const { doc, getDoc, updateDoc } = await import('@/lib/localdb');
       const { db } = await import('@/lib/firebase');
       const ref = doc(db, 'sprints', sprintId);
       const snap = await getDoc(ref);

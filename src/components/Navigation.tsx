@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
 import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc } from '@/lib/localdb';
 import { BookOpen, Brain, ClipboardList, Check, Eye, Pencil, X, ListChecks } from 'lucide-react';
 import { getCurrentSprintId, getCachedSprintName, rememberSprintName } from '@/lib/currentSprint';
 
@@ -237,7 +237,7 @@ export default function Navigation() {
           ) : (
             <button onClick={signInWithGoogle} className="flex items-center gap-1.5 bg-white text-[#1F1D17] border border-[#E9E5DA] px-3 py-1.5 rounded-lg text-xs hover:shadow-sm hover:-translate-y-[1px] transition-all duration-150">
               <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-4 h-4" />
-              Google 登入
+              登入
             </button>
           )}
         </div>
