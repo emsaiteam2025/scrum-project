@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isGeminiKey } from '@/lib/aiKey';
 
 export const maxDuration = 60;
 
@@ -10,8 +11,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: '缺少 apiKey 或 imageBase64' }, { status: 400 });
     }
 
-    if (!apiKey.startsWith('AIza')) {
-      return NextResponse.json({ error: '照片還原功能需要 Gemini API Key（以 AIza 開頭）' }, { status: 400 });
+    if (!isGeminiKey(apiKey)) {
+      return NextResponse.json({ error: '照片還原功能需要 Gemini API Key（OpenAI 的 sk- 金鑰不能用）' }, { status: 400 });
     }
 
     const prompt = `你是一個 Scrum 任務看板分析專家。請仔細分析這張任務看板的照片，辨識出所有的 PBI（產品待辦項目）和任務卡片，以及它們之間的歸屬關係。
@@ -48,10 +49,10 @@ export async function POST(req: Request) {
 - 若看板中無任何任務，回傳空陣列 []`;
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [{
             parts: [

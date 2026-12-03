@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isGeminiKey } from '@/lib/aiKey';
 
 const levelInstructions: Record<string, string> = {
   '詳細': '請以詳細、完整的方式整理以下內容，保留所有重要資訊，結構清晰，可分段呈現，字數不限。',
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
 
     let aiContent = '';
 
-    if (apiKey.startsWith('AIza')) {
+    if (isGeminiKey(apiKey)) {
       const response = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
