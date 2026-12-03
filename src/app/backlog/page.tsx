@@ -334,7 +334,7 @@ export default function Backlog() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!apiKey) {
-      alert('⚠️ 請先輸入 Gemini API Key（以 AIza 開頭），才能使用照片還原功能！');
+      alert('⚠️ 請先輸入 Gemini API Key，才能使用照片還原功能！');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
