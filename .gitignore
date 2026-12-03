@@ -51,3 +51,7 @@ tweaks-panel.jsx
 
 # 本地資料庫與附件
 /data
+
+# 含公司真實資料／帳號資訊，只留在本機
+/備份-原Firestore匯出/
+/部署說明.md
